@@ -1,0 +1,37 @@
+# Packages the repository as "Nano Neon.sky" and attaches it to the release for the pushed tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The two files the plugin actually reads. If either is missing the zip is not a package and
+      # there is no point publishing it.
+      - name: Check the manifest and its files
+        run: |
+          set -euo pipefail
+          test -f Config.json
+          test -f shaders/sky.hlsl
+
+      # Everything the player needs, and nothing the repository keeps for its own sake: the
+      # screenshots and the design notes are for reading on GitHub, not for the game's Skyboxes
+      # folder. README and LICENSE stay, as they do in the other packages.
+      - name: Pack Nano Neon.sky
+        run: |
+          set -euo pipefail
+          zip -r "$RUNNER_TEMP/Nano Neon.sky" . \
+            -x '.git*' -x '.github/*' -x 'media/*' -x 'design/*'
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/Nano Neon.sky" --title "$GITHUB_REF_NAME" --generate-notes
